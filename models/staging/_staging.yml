@@ -1,0 +1,87 @@
+version: 2
+
+models:
+  - name: stg_crm_opportunities
+    description: >
+      Cleaned 1:1 view of raw CRM opportunities. Amount cast to NUMERIC,
+      created_date extracted from created_at.
+    columns:
+      - name: opportunity_id
+        description: "Primary key. One row per opportunity."
+        data_tests:
+          - unique
+          - not_null
+      - name: opportunity_name
+        description: "Opportunity name."
+      - name: owner_id
+        description: "Foreign key to stg_sales_people.owner_id."
+      - name: amount
+        description: "Opportunity amount as NUMERIC."
+      - name: created_at
+        description: "Timestamp the opportunity was created."
+      - name: created_date
+        description: "Date part of created_at."
+      - name: is_test_record
+        description: "TRUE if this is a test record that should be excluded from pipeline metrics."
+
+  - name: stg_sales_people
+    description: "Cleaned 1:1 view of sales people, renamed to owner_* for downstream consistency."
+    columns:
+      - name: owner_id
+        description: "Primary key. One row per sales person."
+        data_tests:
+          - unique
+          - not_null
+      - name: owner_name
+        description: "Sales person's name."
+      - name: owner_role
+        description: "Role: Sales Representative or Sales Manager."
+      - name: team_lead
+        description: "Team lead the person reports to."
+      - name: is_owner_active
+        description: "TRUE if the owner is currently active."
+
+  - name: stg_opportunity_stage_history
+    description: "Cleaned 1:1 view of stage-change events. stage_name trimmed."
+    columns:
+      - name: stage_event_id
+        description: "Primary key. One row per stage-change event."
+        data_tests:
+          - unique
+          - not_null
+      - name: opportunity_id
+        description: "Foreign key to stg_crm_opportunities.opportunity_id."
+        data_tests:
+          - not_null
+      - name: stage_name
+        description: "Trimmed stage name, e.g. New, Qualified, Proposal, Negotiation, On Hold, Closed Won, Closed Lost."
+        data_tests:
+          - not_null
+      - name: changed_at
+        description: "Timestamp the stage changed."
+        data_tests:
+          - not_null
+
+  - name: stg_crm_tasks
+    description: >
+      Cleaned 1:1 view of CRM tasks. opportunity_id is NULLIF(TRIM(...), '')
+      so orphan tasks (T025, T026) become NULL.
+    columns:
+      - name: task_id
+        description: "Primary key. One row per task."
+        data_tests:
+          - unique
+          - not_null
+      - name: opportunity_id
+        description: "Foreign key to stg_crm_opportunities. NULL for orphan tasks T025/T026 (intentionally blank)."
+        # No not_null here — orphan tasks are intentionally blank.
+      - name: task_status
+        description: "Trimmed task status. 'Completed' means done; anything else is open."
+        data_tests:
+          - not_null
+      - name: created_at
+        description: "Timestamp the task was created."
+      - name: due_date
+        description: "Due date of the task (may be NULL)."
+      - name: completed_at
+        description: "Timestamp the task was completed (may be NULL)."

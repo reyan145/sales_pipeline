@@ -1,0 +1,89 @@
+version: 2
+
+models:
+  - name: fct_sales_pipeline_health
+    description: >
+      Grain: one row per opportunity_id (20 rows). Governed dataset for the
+      Sales Pipeline Follow-up Dashboard. All time-based metrics are computed
+      relative to the reporting_date variable (2026-08-21), the snapshot date
+      right after the latest observed activity (2026-08-20). This makes
+      open/closed, days-in-stage, overdue, and recent-follow-up logic
+      deterministic and reproducible.
+    columns:
+      - name: opportunity_id
+        description: "Primary key. One row per opportunity."
+        data_tests:
+          - unique
+          - not_null
+      - name: opportunity_name
+        description: "Opportunity name."
+      - name: owner_id
+        description: "Owner's ID (may be orphaned, e.g. E404 on OPP-013)."
+      - name: owner_name
+        description: "Owner's name (NULL if owner not found)."
+      - name: owner_role
+        description: "Owner's role (NULL if owner not found)."
+      - name: is_owner_active
+        description: "Whether the owner is active (COALESCEd to FALSE when missing)."
+      - name: team_lead
+        description: "Team lead for the owner."
+      - name: latest_stage
+        description: "Most recent stage from stage history (NULL if none)."
+      - name: pipeline_category
+        description: "Derived pipeline bucket: active, on_hold, won, lost, unknown."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['active', 'on_hold', 'won', 'lost', 'unknown']
+      - name: amount
+        description: "Opportunity amount (NUMERIC)."
+      - name: created_at
+        description: "Timestamp the opportunity was created."
+      - name: created_date
+        description: "Date part of created_at."
+      - name: latest_stage_changed_at
+        description: "Timestamp of the latest stage change (NULL if no stage history)."
+      - name: days_in_current_stage
+        description: "Days between reporting_date and latest_stage_changed_at (NULL if no stage history)."
+      - name: is_test_record
+        description: "TRUE if the opportunity is a test record."
+        data_tests:
+          - not_null
+      - name: is_eligible_active
+        description: "TRUE if not a test record, has an active owner with role Sales Rep/Manager, and pipeline_category = 'active'."
+        data_tests:
+          - not_null
+      - name: is_stale
+        description: "TRUE if is_eligible_active and days_in_current_stage > 14."
+        data_tests:
+          - not_null
+      - name: open_task_count
+        description: "Number of open tasks (COALESCEd to 0)."
+        data_tests:
+          - not_null
+      - name: overdue_task_count
+        description: "Number of overdue tasks (COALESCEd to 0)."
+        data_tests:
+          - not_null
+      - name: latest_task_activity_at
+        description: "Latest task activity timestamp (NULL if no tasks)."
+      - name: days_since_last_task_activity
+        description: "Days between reporting_date and latest_task_activity_at (NULL if no activity)."
+      - name: has_recent_follow_up
+        description: "TRUE if latest_task_activity_at is within 14 days of reporting_date."
+        data_tests:
+          - not_null
+      - name: requires_follow_up
+        description: "TRUE if is_eligible_active and (is_stale OR overdue_task_count > 0 OR NOT has_recent_follow_up)."
+        data_tests:
+          - not_null
+      - name: follow_up_reason
+        description: "Text listing which follow-up triggers fired (semicolon separated)."
+
+  - name: metricflow_time_spine
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day

@@ -1,0 +1,105 @@
+version: 2
+
+semantic_models:
+  - name: sales_pipeline_health
+    description: "Opportunity-level semantic model for active pipeline health, staleness, and follow-up tracking."
+    model: ref('fct_sales_pipeline_health')
+    defaults:
+      agg_time_dimension: created_date
+
+    entities:
+      - name: opportunity
+        type: primary
+        expr: opportunity_id
+
+    dimensions:
+      - name: created_date
+        type: time
+        expr: created_date
+        type_params:
+          time_granularity: day
+      - name: latest_stage_changed_date
+        type: time
+        expr: date(latest_stage_changed_at)
+        type_params:
+          time_granularity: day
+      - name: team_lead
+        type: categorical
+      - name: owner_name
+        type: categorical
+      - name: owner_role
+        type: categorical
+      - name: pipeline_category
+        type: categorical
+      - name: latest_stage
+        type: categorical
+      - name: is_eligible_active
+        type: categorical
+      - name: is_stale
+        type: categorical
+      - name: has_recent_follow_up
+        type: categorical
+      - name: requires_follow_up
+        type: categorical
+      - name: has_overdue_tasks
+        type: categorical
+        expr: "overdue_task_count > 0"
+
+    measures:
+      - name: opportunity_count
+        agg: count
+        expr: opportunity_id
+      - name: total_pipeline_amount
+        agg: sum
+        expr: amount
+      - name: total_open_tasks
+        agg: sum
+        expr: open_task_count
+      - name: total_overdue_tasks
+        agg: sum
+        expr: overdue_task_count
+
+metrics:
+  - name: eligible_active_pipeline_amount
+    label: "Eligible Active Pipeline Amount"
+    description: "Sum of opportunity amount for eligible active opportunities (not test record, active owner with Sales Rep/Manager role, active pipeline category)."
+    type: simple
+    type_params:
+      measure: total_pipeline_amount
+    filter: |
+      {{ Dimension('opportunity__is_eligible_active') }} = true
+
+  - name: stale_pipeline_amount
+    label: "Stale Pipeline Amount"
+    description: "Sum of opportunity amount for eligible opportunities stale >14 days in current stage."
+    type: simple
+    type_params:
+      measure: total_pipeline_amount
+    filter: |
+      {{ Dimension('opportunity__is_stale') }} = true
+
+  - name: stale_opportunity_count
+    label: "Stale Opportunity Count"
+    description: "Count of eligible opportunities stale >14 days in current stage."
+    type: simple
+    type_params:
+      measure: opportunity_count
+    filter: |
+      {{ Dimension('opportunity__is_stale') }} = true
+
+  - name: stale_pipeline_rate
+    label: "Stale Pipeline Rate"
+    description: "Stale pipeline amount divided by eligible active pipeline amount."
+    type: ratio
+    type_params:
+      numerator: stale_pipeline_amount
+      denominator: eligible_active_pipeline_amount
+
+  - name: pipeline_requiring_follow_up_amount
+    label: "Pipeline Requiring Follow-up Amount"
+    description: "Sum of opportunity amount for eligible active opportunities requiring follow-up (stale, overdue tasks, or no recent follow-up)."
+    type: simple
+    type_params:
+      measure: total_pipeline_amount
+    filter: |
+      {{ Dimension('opportunity__requires_follow_up') }} = true

@@ -1,0 +1,22 @@
+version: 2
+
+exposures:
+  - name: sales_pipeline_follow_up_dashboard
+    label: "Sales Pipeline Follow-up Dashboard"
+    type: dashboard
+    maturity: medium
+    url: "https://datastudio.google.com/reporting/6c615d38-1890-4fec-a047-7d7b34e745b2"
+    description: >
+      One-page Sales Operations dashboard tracking eligible active pipeline,
+      stale opportunities (>14 days in stage), team-lead bottlenecks, and the
+      prioritized follow-up queue.
+    depends_on:
+      - ref('fct_sales_pipeline_health')
+      - metric('eligible_active_pipeline_amount')
+      - metric('stale_pipeline_amount')
+      - metric('stale_opportunity_count')
+      - metric('stale_pipeline_rate')
+      - metric('pipeline_requiring_follow_up_amount')
+    owner:
+      name: "Quazi Aritra Reyan"
+      email: "reyan145@gmail.com"

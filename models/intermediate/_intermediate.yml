@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: int_opportunity_latest_stage
+    description: >
+      Grain: one row per opportunity_id. The latest stage-change event per
+      opportunity (deterministic tie-breaker on stage_event_id for OPP-020),
+      with derived pipeline_category.
+    columns:
+      - name: opportunity_id
+        description: "Primary key. One row per opportunity."
+        data_tests:
+          - unique
+          - not_null
+      - name: latest_stage
+        description: "The stage_name of the most recent stage-change event."
+        data_tests:
+          - not_null
+      - name: pipeline_category
+        description: "Derived pipeline bucket from latest_stage."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['active', 'on_hold', 'won', 'lost', 'unknown']
+      - name: latest_stage_changed_at
+        description: "Timestamp of the most recent stage-change event."
+        data_tests:
+          - not_null
+
+  - name: int_opportunity_task_summary
+    description: >
+      Grain: one row per opportunity_id. Task counts and latest activity
+      timestamps per opportunity. Orphan tasks (T025, T026) excluded via
+      WHERE opportunity_id IS NOT NULL.
+    columns:
+      - name: opportunity_id
+        description: "Primary key. One row per opportunity."
+        data_tests:
+          - unique
+          - not_null
+      - name: open_task_count
+        description: "Count of tasks where task_status != 'Completed'."
+        data_tests:
+          - not_null
+      - name: overdue_task_count
+        description: "Count of open tasks with due_date before the reporting date."
+        data_tests:
+          - not_null
+      - name: completed_task_count
+        description: "Count of tasks where task_status = 'Completed' and completed_at is not null."
+        data_tests:
+          - not_null
+      - name: latest_completed_at
+        description: "Most recent completed_at across completed tasks."
+      - name: latest_created_at
+        description: "Most recent created_at across all tasks."
+        data_tests:
+          - not_null
+      - name: latest_task_activity_at
+        description: >
+          Latest task activity: latest_completed_at if the opportunity has
+          completed tasks, else latest_created_at. NULL if no tasks.
